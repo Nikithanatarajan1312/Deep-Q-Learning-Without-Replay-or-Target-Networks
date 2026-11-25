@@ -1,0 +1,20 @@
+# python / env
+__pycache__/
+*.pyc
+.venv/
+venv/
+.DS_Store
+.ipynb_checkpoints/
+
+# heavy / transient outputs (results/ IS committed: binned CSVs are small)
+checkpoints/
+*.pt
+*.mp4
+logs/
+wandb/
+
+# report build artifacts
+report/*.aux
+report/*.log
+report/*.out
+report/report.pdf
