@@ -16,14 +16,18 @@ GAMES = ["asterix", "breakout", "freeway", "seaquest", "space_invaders"]
 
 
 class VecMinAtar:
-    def __init__(self, game: str, num_envs: int, seed: int, sticky_action_prob: float = 0.1):
+    def __init__(self, game: str, num_envs: int, seed: int, sticky_action_prob: float = 0.1,
+                 stream: int = 0):
+        """`stream` separates independent uses of the same run seed: 0 = training, 1 = evaluation.
+        Each env i gets its own 32-bit seed derived from (seed, stream, i), so seeds never collide
+        and never overflow."""
         assert game in GAMES, f"unknown game {game}"
         self.num_envs = num_envs
         self.envs: List[Environment] = []
         for i in range(num_envs):
             env = Environment(game, sticky_action_prob=sticky_action_prob)
-            if hasattr(env, "seed"):
-                env.seed(seed * 10_000 + i)
+            env_seed = int(np.random.SeedSequence([seed, stream, i]).generate_state(1)[0])
+            env.seed(env_seed)
             self.envs.append(env)
         self.num_actions = self.envs[0].num_actions()
         self.obs_shape = (self.envs[0].state_shape()[2], 10, 10)  # (C, H, W)

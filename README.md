@@ -26,6 +26,8 @@ python -m src.train --agent streamq --game breakout --seed 0
 python -m src.train --agent pqn     --game breakout --num-envs 128 --batching controlled --seed 0
 ```
 
+Component tests: `python -m tests.test_components`
+
 Each run writes `results/<agent>/<game>/<tag>/seed<k>/{config.json, train.csv, eval.csv}`.
 `train.csv` holds one summary row per 10k transitions (~20 KB per run), so `results/` is committed and both of us can plot every game.
 
@@ -42,6 +44,7 @@ src/
   train.py          CLI entry point
   agents/           random_agent.py, dqn.py, stream_q.py, pqn.py
   components/       obgd.py, sparse_init.py, normalization.py  (ablation pieces)
+tests/              quick checks for components
 analysis/           aggregate.py: IQM + bootstrap CIs, plots
 report/             report.md (paper source), references.bib, build.sh, figures/
 scripts/            sweep scripts
@@ -61,4 +64,4 @@ Add a row whenever a reference implementation or paper is consulted for a specif
 
 | Who | Source (file / section) | What we took (idea only) | Where in our code |
 |---|---|---|---|
-| | | | |
+| Nikitha | Elsayed et al. (2024), SparseInit description in the paper | Sparsity 0.9 per unit, U(±1/√fan_in) init, zero biases | `src/components/sparse_init.py` |
