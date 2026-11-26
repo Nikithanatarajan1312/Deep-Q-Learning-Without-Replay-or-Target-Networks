@@ -82,6 +82,39 @@ def test_evaluate() -> None:
     print("test_evaluate: OK", {k: round(v, 3) for k, v in out.items()})
 
 
+class _ConstQ(torch.nn.Module):
+    """Fake network: max_a Q(s, a) = value stored in channel 0, pixel (0, 0)."""
+    def forward(self, x):
+        v = x[:, 0, 0, 0]
+        return torch.stack([v, v - 1.0], dim=1)
+
+
+def test_peng_targets() -> None:
+    from src.agents.pqn import peng_lambda_targets
+    T, N, g = 3, 1, 0.9
+    obs = torch.zeros(T, N, 1, 2, 2)
+    vals = [10.0, 20.0, 30.0]                          # max Q(s_1), max Q(s_2), max Q(s_3 = last)
+    obs[1, 0, 0, 0, 0], obs[2, 0, 0, 0, 0] = vals[0], vals[1]
+    last = torch.zeros(N, 1, 2, 2); last[0, 0, 0, 0] = vals[2]
+    r = torch.tensor([[1.0], [2.0], [3.0]])
+    d = torch.zeros(T, N)
+    net = _ConstQ()
+
+    # lambda = 0 -> one-step Q-learning targets
+    G = peng_lambda_targets(net, obs, r, d, last, g, 0.0)
+    assert torch.allclose(G[:, 0], torch.tensor([1 + g * 10, 2 + g * 20, 3 + g * 30]))
+    # lambda = 1 -> full discounted return to the rollout end, bootstrapped from max Q(s_T)
+    G = peng_lambda_targets(net, obs, r, d, last, g, 1.0)
+    assert torch.allclose(G[0, 0], torch.tensor(1 + g * 2 + g**2 * 3 + g**3 * 30))
+    # terminal at step 1: G_1 = r_1 exactly, and G_0 bootstraps through it
+    d2 = d.clone(); d2[1, 0] = 1.0
+    G = peng_lambda_targets(net, obs, r, d2, last, g, 0.5)
+    assert torch.isclose(G[1, 0], torch.tensor(2.0))
+    assert torch.isclose(G[0, 0], torch.tensor(1 + g * (0.5 * 2.0 + 0.5 * 10)))
+    print("test_peng_targets: OK")
+
+
 if __name__ == "__main__":
     test_sparse_init()
     test_evaluate()
+    test_peng_targets()

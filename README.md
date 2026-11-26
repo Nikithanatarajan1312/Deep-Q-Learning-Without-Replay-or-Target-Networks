@@ -20,10 +20,12 @@ pip install -r requirements.txt
 # random baseline (works now, which makes it a good smoke test)
 python -m src.train --agent random --game breakout --total-transitions 20000 --seed 0
 
-# agents (stubs until implemented)
+# PQN
+python -m src.train --agent pqn --game breakout --num-envs 128 --batching controlled --seed 0
+
+# not implemented yet
 python -m src.train --agent dqn     --game breakout --seed 0
 python -m src.train --agent streamq --game breakout --seed 0
-python -m src.train --agent pqn     --game breakout --num-envs 128 --batching controlled --seed 0
 ```
 
 Component tests: `python -m tests.test_components`
@@ -32,6 +34,9 @@ Each run writes `results/<agent>/<game>/<tag>/seed<k>/{config.json, train.csv, e
 `train.csv` holds one summary row per 10k transitions (~20 KB per run), so `results/` is committed and both of us can plot every game.
 
 Parallel PQN sweep: `bash scripts/sweep_envs.sh breakout controlled 8` (8 jobs at once; logs go to `logs/`).
+Random baseline, all games × 5 seeds: `bash scripts/random_baseline.sh 5`.
+
+Each run also writes `summary.json` (wall-clock, peak memory, updates, divergence) for the cost table.
 
 ## Layout
 

@@ -64,8 +64,11 @@ class TrainLogger:
         log.close(t)
     """
 
-    def __init__(self, run_dir: str, log_every: int = 10_000):
+    def __init__(self, run_dir: str, log_every: int = 10_000, stat_keys: Optional[List[str]] = None):
+        """`stat_keys`: every stat this agent will ever log, so the CSV columns are fixed up front
+        (a stat first seen after the header is written raises instead of being silently dropped)."""
         self._csv = CSVLogger(run_dir, "train")
+        self.stat_keys = list(stat_keys or [])
         self.log_every = log_every
         self._next = log_every
         self._returns: List[float] = []
@@ -100,8 +103,11 @@ class TrainLogger:
             "return_std": round(float(r.std()), 4) if r is not None else "",
             "length_mean": round(float(np.mean(self._lengths)), 2) if r is not None else "",
         }
-        for k, v in self._stats.items():
-            row[k] = float(np.mean(v))
+        for k in self.stat_keys:
+            row[k] = float(np.mean(self._stats[k])) if self._stats.get(k) else ""
+        for k in self._stats:
+            if k not in self.stat_keys:
+                raise KeyError(f"stat '{k}' not declared in TrainLogger(stat_keys=...)")
         if self._fields is None:  # first row fixes the column set
             self._fields = list(row.keys())
         row = {k: row.get(k, "") for k in self._fields}
@@ -115,6 +121,21 @@ class TrainLogger:
         if self._returns or self._stats:
             self._flush(t)
         self._csv.close()
+
+
+def peak_memory_mb() -> float:
+    """Peak resident memory of this process in MB (macOS reports bytes, Linux reports KB)."""
+    import resource
+    import sys
+    rss = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+    return rss / 2**20 if sys.platform == "darwin" else rss / 2**10
+
+
+def save_summary(run_dir: str, **info) -> None:
+    """Write summary.json: wall-clock, peak memory, divergence, plus anything agent-specific."""
+    info = {"peak_memory_mb": round(peak_memory_mb(), 1), **info}
+    with open(os.path.join(run_dir, "summary.json"), "w") as f:
+        json.dump(info, f, indent=2)
 
 
 def is_diverged(model: Optional[torch.nn.Module] = None, *values: float) -> bool:
