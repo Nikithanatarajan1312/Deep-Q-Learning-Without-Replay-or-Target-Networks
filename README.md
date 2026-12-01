@@ -22,9 +22,14 @@ python -m src.train --agent random --game breakout --total-transitions 20000 --s
 
 # PQN
 python -m src.train --agent pqn --game breakout --num-envs 128 --batching controlled --seed 0
+# PQN ablation arms (credit assignment)
+python -m src.train --agent pqn --game breakout --num-envs 1 --returns watkins --seed 0   # forward view, Watkins cut
+python -m src.train --agent pqn --game breakout --num-envs 1 --traces --seed 0           # backward-view traces
+
+# DQN baseline
+python -m src.train --agent dqn --game breakout --seed 0
 
 # not implemented yet
-python -m src.train --agent dqn     --game breakout --seed 0
 python -m src.train --agent streamq --game breakout --seed 0
 ```
 
@@ -33,8 +38,9 @@ Component tests: `python -m tests.test_components`
 Each run writes `results/<agent>/<game>/<tag>/seed<k>/{config.json, train.csv, eval.csv}`.
 `train.csv` holds one summary row per 10k transitions (~20 KB per run), so `results/` is committed and both of us can plot every game.
 
-Parallel PQN sweep: `bash scripts/sweep_envs.sh breakout controlled 8` (8 jobs at once; logs go to `logs/`).
+Parallel PQN sweep: `bash scripts/sweep_envs.sh "breakout asterix" "controlled native" 8` (8 jobs at once; logs go to `logs/`).
 Random baseline, all games × 5 seeds: `bash scripts/random_baseline.sh 5`.
+DQN, given games × 5 seeds (slow, run overnight): `bash scripts/dqn_runs.sh "breakout asterix" 10`.
 
 Each run also writes `summary.json` (wall-clock, peak memory, updates, divergence) for the cost table.
 
@@ -70,3 +76,6 @@ Add a row whenever a reference implementation or paper is consulted for a specif
 | Who | Source (file / section) | What we took (idea only) | Where in our code |
 |---|---|---|---|
 | Nikitha | Elsayed et al. (2024), SparseInit description in the paper | Sparsity 0.9 per unit, U(±1/√fan_in) init, zero biases | `src/components/sparse_init.py` |
+| Nikitha | Gallici et al. (2025), PQN algorithm description | Peng Q(λ) targets over short rollouts, λ = 0.65, LayerNorm | `src/agents/pqn.py` |
+| Nikitha | Sutton & Barto (2018), Ch. 12 | Watkins Q(λ) trace cut, forward/backward views | `src/agents/pqn.py` (`--returns watkins`, `--traces`) |
+| Nikitha | Young & Tian (2019), MinAtar DQN settings | Buffer 100k, batch 32, target period 1000, RMSProp settings | `src/agents/dqn.py` |

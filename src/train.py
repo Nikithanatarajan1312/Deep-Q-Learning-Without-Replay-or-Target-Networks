@@ -34,7 +34,10 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--obgd", action="store_true")
     p.add_argument("--kappa", type=float, default=2.0)
     p.add_argument("--sparse-init", action="store_true")
-    p.add_argument("--traces", action="store_true", help="eligibility traces instead of lambda-returns")
+    p.add_argument("--returns", choices=["peng", "watkins"], default="peng",
+                   help="PQN lambda-return type: peng (no cut, PQN default) or watkins (cut after non-greedy)")
+    p.add_argument("--traces", action="store_true",
+                   help="backward-view Watkins eligibility traces (online updates) instead of lambda-returns")
     p.add_argument("--normalize", action="store_true", help="obs + reward normalization")
     p.add_argument("--no-layer-norm", action="store_true")
     return p.parse_args()
@@ -44,8 +47,9 @@ def default_tag(a: argparse.Namespace) -> str:
     if a.agent != "pqn":
         return "default"
     parts = [f"N{a.num_envs}", a.batching]
-    parts += [name for name, on in [("obgd", a.obgd), ("sparse", a.sparse_init),
-                                    ("traces", a.traces), ("norm", a.normalize)] if on]
+    parts += [name for name, on in [("watkins", a.returns == "watkins" and not a.traces),
+                                    ("traces", a.traces), ("obgd", a.obgd),
+                                    ("sparse", a.sparse_init), ("norm", a.normalize)] if on]
     return "_".join(parts)
 
 

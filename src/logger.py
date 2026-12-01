@@ -44,6 +44,7 @@ class CSVLogger:
 
     def log(self, row: Dict) -> None:
         row = {"wallclock_s": round(time.time() - self.t0, 2), **row}
+        row = {k: (float(f"{v:.5g}") if isinstance(v, float) else v) for k, v in row.items()}
         if self._writer is None:
             self._writer = csv.DictWriter(self._file, fieldnames=list(row.keys()))
             self._writer.writeheader()
@@ -104,7 +105,7 @@ class TrainLogger:
             "length_mean": round(float(np.mean(self._lengths)), 2) if r is not None else "",
         }
         for k in self.stat_keys:
-            row[k] = float(np.mean(self._stats[k])) if self._stats.get(k) else ""
+            row[k] = float(f"{np.mean(self._stats[k]):.5g}") if self._stats.get(k) else ""  # 5 sig. digits
         for k in self._stats:
             if k not in self.stat_keys:
                 raise KeyError(f"stat '{k}' not declared in TrainLogger(stat_keys=...)")

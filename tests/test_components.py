@@ -114,7 +114,53 @@ def test_peng_targets() -> None:
     print("test_peng_targets: OK")
 
 
+def test_replay_buffer() -> None:
+    from src.agents.dqn import ReplayBuffer
+    buf = ReplayBuffer(capacity=5, obs_shape=(1, 2, 2))
+    for i in range(7):                                  # wraps around: keeps the last 5
+        o = torch.full((1, 2, 2), float(i % 2))
+        buf.add(o, i, float(i), o, float(i == 6))
+    assert buf.size == 5 and buf.pos == 2
+    assert sorted(buf.rew.tolist()) == [2.0, 3.0, 4.0, 5.0, 6.0]
+    assert buf.obs.dtype == torch.uint8
+    o, a, r, o2, d = buf.sample(64)
+    assert o.dtype == torch.float32 and o.shape == (64, 1, 2, 2)
+    assert set(r.tolist()) <= {2.0, 3.0, 4.0, 5.0, 6.0}
+    assert torch.all((d == 1.0) == (r == 6.0))         # fields stay aligned per transition
+    print("test_replay_buffer: OK")
+
+
+def test_watkins_targets() -> None:
+    from src.agents.pqn import lambda_targets
+    T, N, g, lam = 3, 1, 0.9, 0.5
+    obs = torch.zeros(T, N, 1, 2, 2)
+    obs[1, 0, 0, 0, 0], obs[2, 0, 0, 0, 0] = 10.0, 20.0
+    last = torch.zeros(N, 1, 2, 2); last[0, 0, 0, 0] = 30.0
+    r = torch.tensor([[1.0], [2.0], [3.0]]); d = torch.zeros(T, N)
+    net = _ConstQ()
+    peng = lambda_targets(net, obs, r, d, last, g, lam)
+    # all actions greedy -> Watkins == Peng
+    assert torch.allclose(lambda_targets(net, obs, r, d, last, g, lam, torch.ones(T, N, dtype=torch.bool)), peng)
+    # a_1 non-greedy -> G_0 = r_0 + g * max Q(s_1): the lambda-return is cut there
+    greedy = torch.ones(T, N, dtype=torch.bool); greedy[1, 0] = False
+    w = lambda_targets(net, obs, r, d, last, g, lam, greedy)
+    assert torch.isclose(w[0, 0], torch.tensor(1 + g * 10)), w
+    assert torch.allclose(w[1:], peng[1:])          # later targets unaffected
+    print("test_watkins_targets: OK")
+
+
+def test_watkins_trace() -> None:
+    from src.agents.pqn import watkins_trace_update
+    z = [torch.ones(2)]; grad = [torch.full((2,), 3.0)]
+    assert torch.allclose(watkins_trace_update(z, grad, 0.9, 0.5, greedy=True)[0], torch.full((2,), 0.45 + 3.0))
+    assert torch.allclose(watkins_trace_update(z, grad, 0.9, 0.5, greedy=False)[0], torch.full((2,), 3.0))
+    print("test_watkins_trace: OK")
+
+
 if __name__ == "__main__":
     test_sparse_init()
     test_evaluate()
     test_peng_targets()
+    test_replay_buffer()
+    test_watkins_targets()
+    test_watkins_trace()
