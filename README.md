@@ -8,59 +8,91 @@ We compare **DQN**, **Streaming Q(λ)** (Elsayed et al., 2024) and **PQN** (Gall
 
 ## Setup
 
+Python 3.9+; everything runs on CPU.
+
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
+python -m tests.test_components                                              # component tests
+python -m src.train --agent random --game breakout --total-transitions 20000  # 10-second smoke test
 ```
 
-## Run
+## Running one agent
+
+Every run is one command: `python -m src.train --agent <agent> --game <game> --seed <k> [options]`.
+Games: `asterix`, `breakout`, `freeway`, `seaquest`, `space_invaders`. Default budget: 5M transitions.
 
 ```bash
-# random baseline (works now, which makes it a good smoke test)
-python -m src.train --agent random --game breakout --total-transitions 20000 --seed 0
-
-# PQN
-python -m src.train --agent pqn --game breakout --num-envs 128 --batching controlled --seed 0
-# PQN ablation arms (credit assignment)
-python -m src.train --agent pqn --game breakout --num-envs 1 --returns watkins --seed 0   # forward view, Watkins cut
-python -m src.train --agent pqn --game breakout --num-envs 1 --traces --seed 0           # backward-view traces
-
-# DQN baseline
+# DQN baseline: replay buffer + target network (MinAtar settings of Young & Tian, 2019)
 python -m src.train --agent dqn --game breakout --seed 0
 
-# not implemented yet
+# PQN: N parallel envs, no buffer, no target network
+python -m src.train --agent pqn --game breakout --num-envs 128 --batching controlled --seed 0
+python -m src.train --agent pqn --game breakout --num-envs 1   --batching native     --seed 0
+
+# PQN + streaming components (ablation arms; combine freely)
+python -m src.train --agent pqn --game breakout --num-envs 1 --returns watkins --seed 0  # cut lambda-return after non-greedy actions
+python -m src.train --agent pqn --game breakout --num-envs 1 --traces          --seed 0  # backward-view online traces
+python -m src.train --agent pqn --game breakout --num-envs 1 --sparse-init     --seed 0  # sparse initialisation
+
+# Streaming Q(lambda)
 python -m src.train --agent streamq --game breakout --seed 0
 ```
 
-Component tests: `python -m tests.test_components`
+Useful options: `--total-transitions 50000` for a quick check, `--eval-every` / `--eval-episodes` for evaluation,
+`--tag` to name the run folder, `--lr` / `--lam` to override the agent defaults.
+`--batching controlled` = one update per 128 transitions on a minibatch of 128 (same for every N);
+`--batching native` = one update per rollout on the whole rollout (batch 8N), as in the PQN paper.
 
-Each run writes `results/<agent>/<game>/<tag>/seed<k>/{config.json, train.csv, eval.csv}`.
-`train.csv` holds one summary row per 10k transitions (~20 KB per run), so `results/` is committed and both of us can plot every game.
+## Reproducing the experiments
 
-Parallel PQN sweep: `bash scripts/sweep_envs.sh "breakout asterix" "controlled native" 8` (8 jobs at once; logs go to `logs/`).
-Random baseline, all games × 5 seeds: `bash scripts/random_baseline.sh 5`.
-DQN, given games × 5 seeds (slow, run overnight): `bash scripts/dqn_runs.sh "breakout asterix" 10`.
+Each script runs 5 seeds per configuration in parallel (`jobs` = runs at once; logs go to `logs/`).
+Approximate times are on one laptop (Apple M4, 10 runs at once).
 
-Each run also writes `summary.json` (wall-clock, peak memory, updates, divergence) for the cost table.
+| Experiment | Command | Time |
+|---|---|---|
+| Random baseline, all games | `bash scripts/random_baseline.sh 5` | ~10 min |
+| PQN learning-rate sweep (Breakout, N=128) | `bash scripts/lr_sweep.sh 8` | ~30 min |
+| PQN env sweep, N ∈ {128, 32, 8, 2, 1}, both batchings | `bash scripts/sweep_envs.sh "breakout asterix" "controlled native" 8` | ~5 h per 2 games |
+| DQN | `bash scripts/dqn_runs.sh "breakout asterix" 10` | ~14 h |
+| PQN ablation at low N (arms: `watkins`, `traces`, `sparse`, `obgd`, `norm`; combine with `+`) | `bash scripts/ablation.sh breakout "1 2" "watkins sparse traces" 10` | fast arms ~1 h; `traces` ~7-14 h |
+
+## Outputs and analysis
+
+Each run writes `results/<agent>/<game>/<tag>/seed<k>/`:
+
+- `config.json`: every argument of the run
+- `train.csv`: one row per 10k transitions (episodes, mean/std return, loss, |Q|, |TD error|, divergence flag)
+- `eval.csv`: evaluation every 100k transitions (10 episodes, eps = 0.01, separate env seeds)
+- `summary.json`: updates, wall-clock time, transitions/s, peak memory, divergence
+
+Runs are small (~20 KB), so `results/` is committed and every figure can be rebuilt without rerunning anything:
+
+```bash
+python -m analysis.env_sweep   # report/figures/env_sweep*.png + analysis/tables/{env_sweep,cost}.{csv,md}
+bash report/build.sh           # report/report.pdf (needs pandoc + LaTeX)
+```
+
+"Final return" = episode-weighted mean training return over the last 5% of transitions; results are the
+interquartile mean (IQM) over seeds with 95% percentile-bootstrap confidence intervals (Agarwal et al., 2021).
 
 ## Layout
 
 ```
 src/
-  envs.py           vectorized MinAtar wrapper (shared)
-  networks.py       MinAtar Q-network (shared)
-  logger.py         CSV logging, config dump, non-finite checks
-  evaluate.py       greedy-ish evaluation (eps = 0.01)
+  envs.py           vectorized MinAtar wrapper (sticky actions 0.1, auto-reset, per-env seeds)
+  networks.py       shared Q-network (conv 16 -> FC 128, LayerNorm)
+  logger.py         binned CSV logging, run summary, non-finite checks
+  evaluate.py       evaluation loop (eps = 0.01, separate seed stream)
   train.py          CLI entry point
-  agents/           random_agent.py, dqn.py, stream_q.py, pqn.py
-  components/       obgd.py, sparse_init.py, normalization.py  (ablation pieces)
-tests/              quick checks for components
-analysis/           aggregate.py: IQM + bootstrap CIs, plots
+  agents/           random_agent.py, dqn.py, pqn.py, stream_q.py, common.py (eps schedule)
+  components/       sparse_init.py, obgd.py, normalization.py (streaming components)
+tests/              component tests
+analysis/           common.py (loading, IQM, bootstrap CIs), env_sweep.py, aggregate.py
+scripts/            experiment launchers
 report/             report.md (paper source), references.bib, build.sh, figures/
-scripts/            sweep scripts
-figures/            final figures (committed)
-results/            run outputs (small binned CSVs, committed)
+results/            run outputs (committed)
 ```
 
 ## Attribution

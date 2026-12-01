@@ -1,0 +1,23 @@
+game,config,updates,transitions_per_s,wallclock_h,peak_memory_mb
+asterix,PQN N=1 controlled,39062,2296.52,0.61,355.94
+asterix,PQN N=2 controlled,39062,3378.02,0.41,377.06
+asterix,PQN N=8 controlled,39062,5616.12,0.25,367.66
+asterix,PQN N=32 controlled,39064,6794.02,0.2,388.12
+asterix,PQN N=128 controlled,39064,7214.4,0.19,436.82
+asterix,PQN N=1 native,625000,1373.4,1.01,364.12
+asterix,PQN N=2 native,312500,2192.98,0.63,365.32
+asterix,PQN N=8 native,78125,3924.78,0.35,363.3
+asterix,PQN N=32 native,19532,8570.96,0.16,387.9
+asterix,PQN N=128 native,4883,13355.08,0.11,494.52
+asterix,DQN,4995001,101.68,13.66,373.14
+breakout,PQN N=1 controlled,39062,2247.88,0.62,311.3
+breakout,PQN N=2 controlled,39062,3719.92,0.37,382.82
+breakout,PQN N=8 controlled,39062,6610.5,0.21,374.4
+breakout,PQN N=32 controlled,39064,7034.14,0.2,392.04
+breakout,PQN N=128 controlled,39064,8816.24,0.16,463.14
+breakout,PQN N=1 native,625000,1193.0,1.17,328.34
+breakout,PQN N=2 native,312500,2098.76,0.66,367.22
+breakout,PQN N=8 native,78125,6025.4,0.23,366.16
+breakout,PQN N=32 native,19532,8452.6,0.16,385.44
+breakout,PQN N=128 native,4883,12141.34,0.11,491.98
+breakout,DQN,4995001,101.7,13.66,366.14
