@@ -7,6 +7,8 @@ import torch
 import torch.nn as nn
 
 from src.components.sparse_init import sparse_init_
+from src.components.normalization import ObsNormalizer, RewardScaler
+from src.components.obgd import ObGD
 from src.envs import VecMinAtar
 from src.evaluate import evaluate, make_q_fn
 from src.networks import QNetwork
@@ -157,6 +159,44 @@ def test_watkins_trace() -> None:
     print("test_watkins_trace: OK")
 
 
+def test_obgd() -> None:
+    trace = torch.tensor([3.0, -2.0])
+    weight = torch.nn.Parameter(torch.zeros(2))
+    optimizer = ObGD([weight], lr=1.0, kappa=2.0)
+    for delta in (0.5, 2.0):
+        with torch.no_grad():
+            weight.zero_()
+        alpha = optimizer.step([trace], delta)
+        assert math.isclose(alpha, 1 / (10 * max(delta, 1)))
+        expected = weight.detach().clone()
+        with torch.no_grad():
+            weight.zero_()
+        weight.grad = -delta * trace
+        assert math.isclose(optimizer.step_batch(delta), alpha)
+        assert torch.allclose(weight, expected)
+    assert math.isnan(optimizer.step([trace], float("nan")))
+    assert torch.allclose(weight, expected)
+    print("test_obgd: OK")
+
+
+def test_running_normalization() -> None:
+    obs = torch.tensor([[1.0, 2.0], [3.0, 5.0], [5.0, 2.0]])
+    normalizer = ObsNormalizer()
+    normalizer.update(obs[:1])
+    normalizer.update(obs[1:])
+    assert torch.allclose(normalizer.normalize(obs), (obs - obs.mean(0)) / obs.std(0))
+    _ = normalizer.normalize(obs * 10)
+    assert normalizer.moments.count == len(obs)
+    assert torch.allclose(normalizer.moments.mean, obs.mean(0))
+
+    scaler = RewardScaler(gamma=0.5)
+    _ = scaler.scale(torch.tensor([2.0, 4.0]), torch.tensor([1, 0]))
+    scaled = scaler.scale(torch.tensor([2.0, 1.0]), torch.tensor([0, 0]))
+    assert torch.allclose(scaler.discounted, torch.tensor([2.0, 3.0]))
+    assert torch.allclose(scaled, torch.tensor([2.0, 1.0]) / torch.tensor([2.0, 4.0, 2.0, 3.0]).std())
+    print("test_running_normalization: OK")
+
+
 if __name__ == "__main__":
     test_sparse_init()
     test_evaluate()
@@ -164,3 +204,5 @@ if __name__ == "__main__":
     test_replay_buffer()
     test_watkins_targets()
     test_watkins_trace()
+    test_obgd()
+    test_running_normalization()

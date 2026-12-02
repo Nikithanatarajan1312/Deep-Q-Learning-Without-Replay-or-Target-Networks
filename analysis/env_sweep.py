@@ -36,13 +36,13 @@ TITLES = {"asterix": "Asterix", "breakout": "Breakout", "freeway": "Freeway",
 def collect(games):
     rows, cost = [], []
     for g in games:
-        ref = load_runs("pqn", g, "N128_controlled")
+        ref = load_runs("pqn", g, "N128_controlled", budget=5_000_000)
         if ref.empty:
             continue
         threshold = 0.5 * iqm(ref["final"])
         for b in BATCHING:
             for n in NS:
-                df = load_runs("pqn", g, f"N{n}_{b}")
+                df = load_runs("pqn", g, f"N{n}_{b}", budget=5_000_000)
                 if df.empty:
                     continue
                 m, lo, hi = iqm_ci(df["final"])
@@ -54,7 +54,7 @@ def collect(games):
                              "updates": int(df["updates"].mean())})
                 cost.append(_cost_row(g, f"PQN N={n} {b}", df))
         for agent, label in [("dqn", "DQN"), ("random", "Random")]:
-            df = load_runs(agent, g, "default")
+            df = load_runs(agent, g, "default", budget=5_000_000)
             if df.empty:
                 continue
             m, lo, hi = iqm_ci(df["final"])

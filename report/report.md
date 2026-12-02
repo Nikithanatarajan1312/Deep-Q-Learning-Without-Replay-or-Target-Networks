@@ -43,7 +43,9 @@ The second claim leaves an open question that matters in practice: *how many par
 # Related Work
 
 <!-- OWNER: Simantini (adapt from the literature survey) -->
-TODO
+DQN uses experience replay to train on sampled past transitions and a periodically refreshed target network to stabilize bootstrapping [@mnih2015dqn]. Target networks have been studied as a way to improve the stability of temporal-difference updates [@fellows2023target]. MinAtar provides a small, reproducible benchmark for examining such design choices [@young2019minatar].
+
+PQN collects fresh samples across parallel environments and uses LayerNorm, with no replay buffer or target network [@gallici2025pqn]. It builds learning targets from short rollouts using Peng's Q($\lambda$) [@kozuno2021peng]. Stream Q($\lambda$) takes an online approach with a single transition per update. It uses Watkins eligibility traces, sparse initialization, data scaling, and an adaptive cap on each update [@elsayed2024streaming; @sutton2018rl]. Our experiment tests how much the number of parallel environments matters for PQN when its update count and batch size are held approximately fixed, and evaluates which streaming components transfer to low-parallelism PQN.
 
 # Problem Formulation
 
@@ -65,7 +67,11 @@ We use the five MinAtar games [@young2019minatar]: Asterix, Breakout, Freeway, S
 # Background
 
 <!-- OWNER: Simantini. Stream Q(lambda), ObGD, traces vs. lambda-returns -->
-TODO
+A Q-network predicts the discounted future reward associated with each action. Stream Q($\lambda$) takes one game step and computes a temporal-difference error $\delta_t$ from the scaled reward, the live network's best next-action value, and its value for the action taken. The next-action value contributes zero on a terminal transition. The agent keeps an eligibility trace $z_t$ of recent action-value gradients, decaying the older contributions by $\gamma\lambda$. A non-greedy action clears the old trace before its own gradient is added, and the end of an episode clears the trace after the final update. This lets a new reward update weights associated with earlier actions in the same episode. PQN's forward-view $\lambda$-returns use rewards already present in an eight-step rollout to construct a target for each observation [@sutton2018rl; @elsayed2024streaming; @gallici2025pqn].
+
+Overshooting-bounded gradient descent (ObGD) updates the weights in the direction $\delta_t z_t$ with effective step size $\min(\alpha,1/[\kappa\max(|\delta_t|,1)\lVert z_t\rVert_1])$. A zero trace produces a zero weight change. We use sparse initialization and running observation statistics. The reward scale is the running standard deviation of a discounted reward sum tracked separately for each environment, with the sum reset after each terminal step. Evaluation applies the frozen observation statistics and measures raw game rewards [@elsayed2024streaming].
+
+The PQN ablation replaces Adam and gradient clipping with a minibatch adaptation of ObGD. We factor the mean absolute TD error out of the negative mean loss gradient to define a batch trace, then apply the single-transition cap using that mean absolute error. The backward-view PQN arm uses its existing mean trace-weighted update direction in the same calculation. Both cases recover the single-transition rule at batch size one.
 
 # Methods
 
@@ -86,12 +92,21 @@ with $\lambda = 0.65$. It regresses $Q(s_t, a_t; w)$ onto these fixed targets wi
 # Experimental Setup
 
 <!-- OWNER: Simantini. Environments, budgets, seeds, statistics, and how each hyperparameter was chosen -->
-TODO
+Each full run has a target budget of five million environment transitions and uses one of five seeds (0 through 4). PQN finishes the current eight-step rollout at the end of its budget, which adds 192 transitions at $N=32$ and $N=128$. The agent comparison and component experiments cover Breakout and Asterix. Random-policy runs also cover Freeway, Seaquest, and Space Invaders. The comparison tables use the full-budget score files available when the report is built.
+
+Learning agents use the shared network and exploration schedule described in Methods. Every 100,000 training transitions, we evaluate for 10 episodes with $\epsilon=0.01$ and separate environment seeds. Final training return is the episode-weighted average over the last 5% of recorded transitions. We summarize scores per game using the interquartile mean (IQM) and 95% percentile-bootstrap intervals across seeds [@agarwal2021precipice]. Non-finite values flag numerical divergence. The sweep also counts low-scoring runs whose final return falls below half the same game's controlled $N=128$ IQM.
+
+The DQN baselines, PQN environment sweep, and initial component tests ran on an Apple M4 laptop. The Stream Q($\lambda$) runs and remaining component tests ran on the Grace cluster with up to 16 single-threaded runs in parallel. Score comparisons use a shared transition budget. Runtime, memory, and throughput depend on the machine and the training load.
 
 | Parameter | Agent | Value | How chosen |
 |---|---|---|---|
 | $\gamma$ | all | 0.99 | Standard |
-| TODO | | | |
+| Exploration $\epsilon$ | Learning agents | 1.0 to 0.01 over the first 5% of training | Shared schedule |
+| $\lambda$ | PQN | 0.65 | @gallici2025pqn |
+| Adam step size | PQN | $2.5 \times 10^{-4}$ | Breakout sweep at $N=128$ |
+| RMSProp step size | DQN | $2.5 \times 10^{-4}$ | @young2019minatar |
+| $\lambda$, $\alpha$, $\kappa$ | Stream Q($\lambda$) | 0.8, 1.0, 2 | MinAtar settings in @elsayed2024streaming |
+| $\alpha$, $\kappa$ | PQN with ObGD | $2.5 \times 10^{-4}$, 2 | PQN's base step size and the Stream Q cap multiplier |
 
 # Results
 
@@ -124,12 +139,24 @@ TODO: insert the full table once the other three games are in (`analysis/tables/
 ## Comparison of Agents
 
 <!-- OWNER: Simantini. Learning curves -->
-TODO
+![Evaluation return versus training transitions. Lines are IQM over completed seeds and ribbons show 95% bootstrap intervals.](figures/agent_comparison.png){width=100%}
+
+Stream Q($\lambda$) completed all ten runs without numerical divergence. Its final training IQM was 10.5 [8.3, 12.6] on Breakout and 14.4 [11.2, 18.1] on Asterix, above the random baseline on both games. Controlled PQN with one environment scored higher on both games, reaching 17.7 on Breakout and 45.2 on Asterix. DQN reached 23.6 on Breakout and 17.0 on Asterix. The Asterix confidence intervals for DQN and Stream Q overlap.
+
+The evaluation curves use a separate seed stream with learning disabled. The final evaluation scores for Stream Q were 9.8 on Breakout and 11.4 on Asterix. Each Stream Q run made five million updates. These runs averaged 3.2 hours and about 431 MB of peak resident memory on Grace. The PQN and DQN timings in the preceding section came from an Apple M4 laptop.
+
+<!-- TABLE: agent_comparison -->
 
 ## Component Ablation
 
 <!-- OWNER: Simantini -->
-TODO
+Sparse initialization has the highest final training IQM among the Breakout variants at both environment counts. The point estimate rises from 17.7 to 24.3 at $N=1$ and from 16.7 to 22.5 at $N=2$, with wide intervals across the five seeds. On Asterix, sparse initialization lowers the point estimate from 45.2 to 39.3 at $N=1$ and from 45.6 to 44.0 at $N=2$. Watkins returns stay close to the base PQN scores on both games.
+
+Eligibility traces score 17.7 and 20.1 on Breakout, and 10.9 and 21.3 on Asterix at $N=1$ and $N=2$, respectively. The trace variants also change the update schedule, taking five million and 2.5 million updates at those environment counts versus 39,062 for controlled PQN. Observation and reward normalization produce mixed point estimates on Breakout and lower scores at both environment counts on Asterix.
+
+ObGD gives the lowest final training scores across both games and environment counts at the tested step size. Scores are about 3.0 on Breakout and 0.5--0.6 on Asterix, where they are close to the random baseline. The ObGD ablation reused the step size chosen for Adam. All 100 component runs finished without numerical divergence, including the low-scoring ObGD runs.
+
+<!-- TABLE: ablation -->
 
 # Discussion and Limitations
 
@@ -151,12 +178,12 @@ TODO: one or two sentences from the ablation and Stream Q($\lambda$) results.
 # Conclusion
 
 <!-- OWNER: Simantini -->
-TODO
+PQN learned from a single MinAtar environment on both Breakout and Asterix without numerical divergence in the controlled sweep. Low parallelism reduced final training return on Breakout, while Asterix scores were similar at $N=1$ and $N=128$. Stream Q also learned both games using one update per transition and finished with lower returns than controlled PQN at the same transition budget. Sparse initialization gave higher point estimates on Breakout and lower ones on Asterix. The effect of a component depended on the game, and the trace comparisons also depended on the update schedule.
 
 # Code Attribution {.unnumbered}
 
 <!-- OWNER: Simantini -->
-All core components were implemented from scratch in PyTorch. Public implementations [@huang2022cleanrl] and the official streaming-drl and purejaxql code were used as references only. TODO: list specific consultations from the README attribution log.
+The project implements the agents and components in PyTorch. The README records reference consultations for DQN's MinAtar settings [@young2019minatar], PQN's Peng returns and LayerNorm [@gallici2025pqn], Watkins trace cutting [@sutton2018rl], and sparse initialization, normalization, and ObGD [@elsayed2024streaming]. The comparison and ablation tables use IQM and percentile bootstrap intervals [@agarwal2021precipice].
 
 # References {.unnumbered}
 

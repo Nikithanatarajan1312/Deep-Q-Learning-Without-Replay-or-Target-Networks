@@ -40,7 +40,14 @@ def parse_args() -> argparse.Namespace:
                    help="backward-view Watkins eligibility traces (online updates) instead of lambda-returns")
     p.add_argument("--normalize", action="store_true", help="obs + reward normalization")
     p.add_argument("--no-layer-norm", action="store_true")
-    return p.parse_args()
+    args = p.parse_args()
+    for name in ("total_transitions", "eval_every", "eval_episodes", "threads",
+                 "num_envs", "rollout_len", "minibatch"):
+        if getattr(args, name) < 1:
+            p.error(f"--{name.replace('_', '-')} must be positive")
+    if args.agent == "streamq" and args.num_envs != 1:
+        p.error("streamq uses exactly one training environment")
+    return args
 
 
 def default_tag(a: argparse.Namespace) -> str:

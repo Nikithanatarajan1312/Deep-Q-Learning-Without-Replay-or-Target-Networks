@@ -3,4 +3,5 @@ minatar>=1.0.15
 numpy
 pandas
 matplotlib
+scipy
 # optional: rliable (Agarwal et al., 2021) for IQM / bootstrap CIs; cite if used

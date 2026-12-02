@@ -3,7 +3,15 @@
 # Usage: bash report/build.sh
 set -euo pipefail
 cd "$(dirname "$0")"
-pandoc report.md \
+awk '
+  /^<!-- TABLE: (agent_comparison|ablation) -->$/ {
+    path = "../analysis/tables/" $3 ".md"
+    while ((getline row < path) > 0) print row
+    close(path)
+    next
+  }
+  { print }
+' report.md | pandoc --from=markdown \
   --citeproc --bibliography=references.bib \
   --pdf-engine=xelatex \
   --number-sections \

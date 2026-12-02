@@ -22,9 +22,10 @@ import torch
 
 def make_run_dir(root: str, agent: str, game: str, tag: str, seed: int) -> str:
     path = os.path.join(root, agent, game, tag, f"seed{seed}")
-    if os.path.exists(path) and os.listdir(path):
-        raise FileExistsError(f"{path} already exists - refusing to overwrite")
-    os.makedirs(path, exist_ok=True)
+    try:
+        os.makedirs(path)
+    except FileExistsError:
+        raise FileExistsError(f"{path} already exists - refusing to overwrite") from None
     return path
 
 

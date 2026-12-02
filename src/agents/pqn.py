@@ -36,7 +36,9 @@ from typing import Dict, List, Optional
 
 import torch
 
-from src.agents.common import epsilon_at
+from src.agents.common import epsilon_at, watkins_trace_update
+from src.components.normalization import ObsNormalizer, RewardScaler
+from src.components.obgd import ObGD
 from src.components.sparse_init import sparse_init_
 from src.envs import VecMinAtar
 from src.evaluate import evaluate, make_q_fn
@@ -79,17 +81,7 @@ def peng_lambda_targets(net, obs, rewards, dones, last_obs, gamma, lam):
     return lambda_targets(net, obs, rewards, dones, last_obs, gamma, lam, greedy=None)
 
 
-def watkins_trace_update(z: List[torch.Tensor], grads: List[torch.Tensor], gamma: float, lam: float,
-                         greedy: bool) -> List[torch.Tensor]:
-    """Watkins accumulating trace: z <- gamma lam 1[a greedy] z + grad (Sutton & Barto, Ch. 12)."""
-    decay = gamma * lam if greedy else 0.0
-    return [decay * zi + gi for zi, gi in zip(z, grads)]
-
-
 def run(args, run_dir: str) -> None:
-    if args.obgd or args.normalize:
-        raise NotImplementedError("--obgd / --normalize are wired up once Simantini's components land")
-
     device = torch.device(args.device)
     N, T, total = args.num_envs, args.rollout_len, args.total_transitions
     gamma = args.gamma
@@ -102,28 +94,47 @@ def run(args, run_dir: str) -> None:
     net = QNetwork(env.obs_shape[0], env.num_actions, layer_norm=not args.no_layer_norm).to(device)
     if args.sparse_init:
         sparse_init_(net)
-    opt = torch.optim.Adam(net.parameters(), lr=lr)
     params = list(net.parameters())
+    obgd = ObGD(params, lr, args.kappa) if args.obgd else None
+    opt = torch.optim.Adam(params, lr=lr) if obgd is None else None
+    normalizer = ObsNormalizer() if args.normalize else None
+    reward_scaler = RewardScaler(gamma) if args.normalize else None
 
-    log = TrainLogger(run_dir, stat_keys=["epsilon", "loss", "q_abs_mean", "td_abs_mean",
-                                          "update_delay", "batch_size"])
+    stat_keys = ["epsilon", "loss", "q_abs_mean", "td_abs_mean", "update_delay", "batch_size"]
+    if obgd is not None:
+        stat_keys.append("effective_lr")
+    log = TrainLogger(run_dir, stat_keys=stat_keys)
     eval_log = CSVLogger(run_dir, "eval")
-    q_fn = make_q_fn(net, device=args.device)
+    q_fn = make_q_fn(net, normalizer.normalize if normalizer is not None else None, device=args.device)
     t0 = time.time()
+
+    def prepare_obs(raw_obs: torch.Tensor) -> torch.Tensor:
+        if normalizer is None:
+            return raw_obs
+        raw_obs = raw_obs.to(device)
+        normalizer.update(raw_obs)
+        return normalizer.normalize(raw_obs).cpu()
+
+    def step_optimizer(td_abs_mean: float) -> None:
+        if obgd is not None:
+            log.stat(effective_lr=obgd.step_batch(td_abs_mean))
+        else:
+            torch.nn.utils.clip_grad_norm_(params, MAX_GRAD_NORM)
+            opt.step()
 
     def update(batch: Dict[str, torch.Tensor], t_now: int) -> bool:
         """One gradient step on a batch of (obs, act, target). Returns False if the network diverged."""
         q = net(batch["obs"].to(device)).gather(1, batch["act"].to(device).unsqueeze(1)).squeeze(1)
         td = batch["target"].to(device) - q
         loss = 0.5 * td.pow(2).mean()
-        opt.zero_grad(set_to_none=True)
+        net.zero_grad(set_to_none=True)
         loss.backward()
-        torch.nn.utils.clip_grad_norm_(params, MAX_GRAD_NORM)
-        opt.step()
-        log.stat(loss=loss.item(), q_abs_mean=q.abs().mean().item(), td_abs_mean=td.abs().mean().item(),
+        td_abs_mean = td.detach().abs().mean().item()
+        step_optimizer(td_abs_mean)
+        log.stat(loss=loss.item(), q_abs_mean=q.abs().mean().item(), td_abs_mean=td_abs_mean,
                  update_delay=(t_now - batch["collected_at"]).float().mean().item(),
                  batch_size=float(len(td)))
-        return not is_diverged(net, loss.item())
+        return not (log.diverged or is_diverged(net, loss.item()))
 
     # backward-view state: one trace per env
     traces = [[torch.zeros_like(p) for p in params] for _ in range(N)] if args.traces else None
@@ -141,15 +152,14 @@ def run(args, run_dir: str) -> None:
             q_vals.append(abs(q_e.item()))
         for i, p in enumerate(params):  # gradient of the pseudo-loss -mean_e(delta_e * z_e)
             p.grad = -sum(deltas[e] * traces[e][i] for e in range(N)) / N
-        torch.nn.utils.clip_grad_norm_(params, MAX_GRAD_NORM)
-        opt.step()
+        td_abs = sum(abs(d) for d in deltas) / N
+        step_optimizer(td_abs)
         for e in range(N):
             if done[e]:
                 traces[e] = [torch.zeros_like(p) for p in params]
-        td_abs = sum(abs(d) for d in deltas) / N
         log.stat(loss=0.5 * sum(d * d for d in deltas) / N, q_abs_mean=sum(q_vals) / N,
                  td_abs_mean=td_abs, update_delay=0.0, batch_size=float(N))
-        return not is_diverged(None, td_abs)
+        return not (log.diverged or is_diverged(None, td_abs))
 
     pool: List[Dict[str, torch.Tensor]] = []   # controlled batching: transitions awaiting an update
     pool_size = 0
@@ -158,7 +168,7 @@ def run(args, run_dir: str) -> None:
     next_eval = args.eval_every
     last_eval_t = -1
     t = 0
-    obs = env.reset()
+    obs = prepare_obs(env.reset())
 
     while t < total and not diverged:
         # ---- 1. collect one rollout (--traces: also update after every step) ----
@@ -175,6 +185,9 @@ def run(args, run_dir: str) -> None:
             explore = torch.rand(N) < eps
             actions = torch.where(explore, torch.randint(env.num_actions, (N,)), greedy)
             next_obs, rew, done, finished = env.step(actions.numpy())
+            next_obs = prepare_obs(next_obs)
+            if reward_scaler is not None:
+                rew = reward_scaler.scale(rew, done)
             obs_buf[k], act_buf[k], rew_buf[k], done_buf[k] = obs, actions, rew, done
             greedy_buf[k] = actions == greedy
             t += N

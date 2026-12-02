@@ -15,7 +15,7 @@ python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
 python -m tests.test_components                                              # component tests
-python -m src.train --agent random --game breakout --total-transitions 20000  # 10-second smoke test
+python -m src.train --agent random --game breakout --total-transitions 20000 --results-root "$(mktemp -d)"
 ```
 
 ## Running one agent
@@ -45,7 +45,31 @@ Useful options: `--total-transitions 50000` for a quick check, `--eval-every` / 
 `--batching controlled` = one update per 128 transitions on a minibatch of 128 (same for every N);
 `--batching native` = one update per rollout on the whole rollout (batch 8N), as in the PQN paper.
 
+To test Streaming Q before a full run, use a temporary results directory:
+
+```bash
+python -m src.train --agent streamq --game breakout --seed 0 --total-transitions 20000 \
+  --eval-every 10000 --eval-episodes 3 --results-root "$(mktemp -d)"
+```
+
+Stream Q uses a single environment, sparse initialization, running observation/reward scaling,
+Watkins traces, and ObGD with `--lr 1 --lam 0.8 --kappa 2` by default.
+PQN's `--obgd` switches its optimizer, while `--normalize` enables observation/reward scaling.
+With PQN, `--traces` updates every vector step in either batching mode.
+
 ## Reproducing the experiments
+
+To list or run the remaining five-seed experiments for the primary comparison:
+
+```bash
+python -m scripts.run_remaining --games breakout asterix --suite all --dry-run
+python -m scripts.run_remaining --games breakout asterix --suite all --jobs 5
+```
+
+Use `--suite streamq`, `--suite ablation`, or `--suite baselines` to run one part.
+For the full five-game study, pass `--games breakout asterix freeway seaquest space_invaders`.
+The launcher skips recorded outcomes, including numerical divergence, and preserves interrupted
+run directories. Job output goes to `logs/`.
 
 Each script runs 5 seeds per configuration in parallel (`jobs` = runs at once; logs go to `logs/`).
 Approximate times are on one laptop (Apple M4, 10 runs at once).
@@ -71,11 +95,14 @@ Runs are small (~20 KB), so `results/` is committed and every figure can be rebu
 
 ```bash
 python -m analysis.env_sweep   # report/figures/env_sweep*.png + analysis/tables/{env_sweep,cost}.{csv,md}
+python -m analysis.aggregate --games breakout asterix  # comparison plot and comparison/ablation tables
 bash report/build.sh           # report/report.pdf (needs pandoc + LaTeX)
 ```
 
 "Final return" = episode-weighted mean training return over the last 5% of transitions; results are the
 interquartile mean (IQM) over seeds with 95% percentile-bootstrap confidence intervals (Agarwal et al., 2021).
+The comparison includes full-budget outcomes available at the time of the analysis. The table records
+how many seeds contributed scores and how many diverged.
 
 ## Layout
 
@@ -111,3 +138,4 @@ Add a row whenever a reference implementation or paper is consulted for a specif
 | Nikitha | Gallici et al. (2025), PQN algorithm description | Peng Q(λ) targets over short rollouts, λ = 0.65, LayerNorm | `src/agents/pqn.py` |
 | Nikitha | Sutton & Barto (2018), Ch. 12 | Watkins Q(λ) trace cut, forward/backward views | `src/agents/pqn.py` (`--returns watkins`, `--traces`) |
 | Nikitha | Young & Tian (2019), MinAtar DQN settings | Buffer 100k, batch 32, target period 1000, RMSProp settings | `src/agents/dqn.py` |
+| Streaming Q implementation | Elsayed et al. (2024), Algorithms 3–6 and 8 and Appendix F.2 | ObGD step bound, running moments, Watkins loop, MinAtar hyperparameters | `src/components/obgd.py`, `src/components/normalization.py`, `src/agents/stream_q.py` |
