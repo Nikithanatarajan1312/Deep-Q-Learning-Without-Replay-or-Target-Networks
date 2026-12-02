@@ -4,7 +4,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 awk '
-  /^<!-- TABLE: (agent_comparison|ablation) -->$/ {
+  /^<!-- TABLE: (agent_comparison|ablation|env_sweep) -->$/ {
     path = "../analysis/tables/" $3 ".md"
     while ((getline row < path) > 0) print row
     close(path)

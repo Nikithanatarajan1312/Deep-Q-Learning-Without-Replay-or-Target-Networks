@@ -22,7 +22,7 @@ AGENTS = {
 }
 ABLATIONS = {
     "PQN": "", "Watkins returns": "_watkins", "Eligibility traces": "_traces",
-    "Sparse init": "_sparse", "ObGD": "_obgd", "Normalization": "_norm",
+    "Sparse init": "_sparse", "ObGD": "_obgd", "ObGD ($\\alpha=1$)": "_obgd_lr1", "Normalization": "_norm",
 }
 
 
