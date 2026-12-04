@@ -87,18 +87,16 @@ def _style(ax):
 
 def plot(summary: pd.DataFrame, x: str, path: str, xlabel: str):
     games = list(dict.fromkeys(summary["game"]))
-    fig, axes = plt.subplots(1, len(games), figsize=(4.2 * len(games), 3.4), squeeze=False)
-    for ax, g in zip(axes[0], games):
+    ncols = min(2, len(games))
+    nrows = (len(games) + ncols - 1) // ncols
+    fig, axes = plt.subplots(nrows, ncols, figsize=(4.2 * ncols, 3.4 * nrows), squeeze=False)
+    for index, (ax, g) in enumerate(zip(axes.flat, games)):
         s = summary[summary["game"] == g]
         for b, (color, marker) in BATCHING.items():
             d = s[s["batching"] == b].sort_values(x)
             ax.errorbar(d[x], d["final_iqm"], yerr=[d["final_iqm"] - d["ci_low"], d["ci_high"] - d["final_iqm"]],
                         color=color, marker=marker, markersize=6, linewidth=2, capsize=3,
                         elinewidth=1.2, markeredgecolor="white", markeredgewidth=1, label=f"PQN, {b}")
-            if x == "N":  # direct label at the N=1 end
-                first = d.iloc[0]
-                ax.annotate(b, (first[x], first["final_iqm"]), xytext=(-6, 0), textcoords="offset points",
-                            ha="right", va="center", fontsize=8, color="#4a4a4a")
         for ref, ls in [("dqn", "--"), ("random", ":")]:
             r = s[s["batching"] == ref]
             if not r.empty:
@@ -118,10 +116,13 @@ def plot(summary: pd.DataFrame, x: str, path: str, xlabel: str):
         ax.set_xlabel(xlabel, fontsize=9, color="#4a4a4a")
         ax.set_ylim(bottom=0)
         _style(ax)
-    axes[0][0].set_ylabel("final return (IQM, 95% CI)", fontsize=9, color="#4a4a4a")
+        if index % ncols == 0:
+            ax.set_ylabel("final return (IQM, 95% CI)", fontsize=9, color="#4a4a4a")
+    for ax in axes.flat[len(games):]:
+        ax.set_visible(False)
     handles, labels = axes[0][0].get_legend_handles_labels()
     fig.legend(handles, labels, loc="lower center", ncol=len(labels), frameon=False, fontsize=9,
-               bbox_to_anchor=(0.5, -0.02))
+               bbox_to_anchor=(0.5, 0))
     fig.tight_layout(rect=(0, 0.07, 1, 1))
     fig.savefig(path, dpi=200, bbox_inches="tight")
     plt.close(fig)
@@ -146,11 +147,11 @@ def write_tables(summary: pd.DataFrame, cost: pd.DataFrame):
                      f"{r['updates']:,} | {r['diverged']}/{r['seeds']} | {r['collapsed']}/{r['seeds']} |".replace("| 0 |", "| - |"))
     open(os.path.join(TAB_DIR, "env_sweep.md"), "w").write("\n".join(lines) + "\n")
 
-    # cost is near-identical across games: average over games per config
-    c = cost.groupby("config", sort=False)[["updates", "transitions_per_s", "wallclock_h", "peak_memory_mb"]].mean()
-    lines = ["| Config | Updates | Transitions/s | Wall-clock (h) | Peak memory (MB) |", "|---|---|---|---|---|"]
-    for cfg, r in c.iterrows():
-        lines.append(f"| {cfg} | {int(r['updates']):,} | {r['transitions_per_s']:,.0f} | "
+    # Keep cost estimates per game because runs were collected on different systems.
+    lines = ["| Game | Config | Updates | Transitions/s | Wall-clock (h) | Peak memory (MB) |",
+             "|---|---|---|---|---|---|"]
+    for _, r in cost.iterrows():
+        lines.append(f"| {TITLES.get(r['game'], r['game'])} | {r['config']} | {int(r['updates']):,} | {r['transitions_per_s']:,.0f} | "
                      f"{r['wallclock_h']:.1f} | {r['peak_memory_mb']:.0f} |")
     open(os.path.join(TAB_DIR, "cost.md"), "w").write("\n".join(lines) + "\n")
 

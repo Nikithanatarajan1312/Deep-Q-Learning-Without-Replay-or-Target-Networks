@@ -79,18 +79,26 @@ def write_table(rows, stem):
 def plot_agents(curves, path):
     if not curves:
         return
-    fig, axes = plt.subplots(1, len(curves), squeeze=False, figsize=(4.7 * len(curves), 3.5), sharey=False)
-    for ax, (game, series) in zip(axes[0], curves.items()):
+    ncols = min(2, len(curves))
+    nrows = (len(curves) + ncols - 1) // ncols
+    fig, axes = plt.subplots(nrows, ncols, squeeze=False, figsize=(4.7 * ncols, 3.5 * nrows))
+    colors = dict(zip((label for label in AGENTS if label != "Random"), plt.rcParams["axes.prop_cycle"].by_key()["color"]))
+    legend = {}
+    for index, (ax, (game, series)) in enumerate(zip(axes.flat, curves.items())):
         for label, data in series.items():
             x = data["transitions"].to_numpy() / 1e6
-            line, = ax.plot(x, data["score"].to_numpy(), label=label)
+            line, = ax.plot(x, data["score"].to_numpy(), color=colors.get(label), label=label)
+            legend.setdefault(label, line)
             ax.fill_between(x, data["lo"].to_numpy(), data["hi"].to_numpy(), color=line.get_color(), alpha=0.12)
         ax.set(title=game.replace("_", " ").title(), xlabel="Training transitions (millions)")
         ax.spines[["top", "right"]].set_visible(False)
         ax.grid(axis="y", alpha=0.25)
-        ax.legend(frameon=False, fontsize=8)
-    axes[0, 0].set_ylabel("Evaluation episode return (IQM)")
-    fig.tight_layout()
+        if index % ncols == 0:
+            ax.set_ylabel("Evaluation episode return (IQM)")
+    for ax in axes.flat[len(curves):]:
+        ax.set_visible(False)
+    fig.legend(legend.values(), legend.keys(), ncol=min(4, len(legend)), loc="lower center", frameon=False, fontsize=8)
+    fig.tight_layout(rect=(0, 0.07, 1, 1))
     fig.savefig(path, dpi=180)
     plt.close(fig)
 

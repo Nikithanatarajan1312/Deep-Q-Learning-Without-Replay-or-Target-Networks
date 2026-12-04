@@ -1,11 +1,11 @@
 #!/bin/bash -l
 #SBATCH --job-name=minatar
-#SBATCH --partition=medium
+#SBATCH --partition=long
 #SBATCH --nodes=1
 #SBATCH --ntasks=1
-#SBATCH --cpus-per-task=16
-#SBATCH --mem=16G
-#SBATCH --time=1-00:00:00
+#SBATCH --cpus-per-task=32
+#SBATCH --mem=32G
+#SBATCH --time=2-00:00:00
 #SBATCH --output=logs/minatar_%j.out
 
 set -eo pipefail

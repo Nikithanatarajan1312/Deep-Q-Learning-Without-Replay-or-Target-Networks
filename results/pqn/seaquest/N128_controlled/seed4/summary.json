@@ -1,0 +1,12 @@
+{
+  "peak_memory_mb": 561.5,
+  "transitions": 5000192,
+  "updates": 39064,
+  "diverged": false,
+  "wallclock_s": 487.6,
+  "lr": 0.00025,
+  "lam": 0.65,
+  "returns": "peng",
+  "traces": false,
+  "transitions_per_s": 10254.0
+}

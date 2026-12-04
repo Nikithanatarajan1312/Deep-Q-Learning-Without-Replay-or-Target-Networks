@@ -25,7 +25,7 @@ HOW TO EDIT
 # Abstract {.unnumbered}
 
 <!-- OWNER: Nikitha -->
-Deep Q-learning is usually stabilised by two components that cost memory and delay learning: a replay buffer and a target network. Two recent lines of work drop both. Streaming Q($\lambda$) [@elsayed2024streaming] learns from one transition at a time using eligibility traces, an overshooting-bounded step size (ObGD), sparse initialisation and observation/reward normalisation. PQN [@gallici2025pqn] instead relies on LayerNorm, $\lambda$-returns over short rollouts, and many parallel environments, which it argues decorrelate the data in place of a buffer. We test where the second approach stops working by sweeping PQN's number of parallel environments $N$ from 128 down to 1 on MinAtar [@young2019minatar] under a fixed budget of 5M transitions, and by controlling the number and size of gradient updates so that $N$ is not confounded with how often the network is updated. We compare against DQN [@mnih2015dqn] and Streaming Q($\lambda$), and ablate streaming components inside PQN at low $N$. On Breakout and Asterix, with 5 seeds per configuration, no PQN run diverged and PQN did not collapse at $N=1$ when the update schedule was held fixed: on Asterix it matched its $N=128$ return (45.2 vs. 47.3) and reached roughly 2.7$\times$ DQN's return, while on Breakout it lost about 20% (17.7 vs. 21.6). Under PQN's native batching, the apparent effect of $N$ on Breakout is explained by the number of gradient updates, which varies 128-fold across $N$. Streaming Q($\lambda$) also learned stably from one environment but finished below PQN at $N=1$ on both games (10.5 vs. 17.7 on Breakout, 14.4 vs. 45.2 on Asterix). Among the streaming components added to PQN, none helped on both games: sparse initialisation raised the Breakout return at $N=1$ (24.3 vs. 17.7) but not the Asterix return, and ObGD prevented learning at both base step sizes we tried.
+Deep Q-learning is usually stabilised by two components that cost memory and delay learning: a replay buffer and a target network. Two recent lines of work drop both. Streaming Q($\lambda$) [@elsayed2024streaming] learns from one transition at a time using eligibility traces, an overshooting-bounded step size (ObGD), sparse initialisation and observation/reward normalisation. PQN [@gallici2025pqn] instead relies on LayerNorm, $\lambda$-returns over short rollouts, and many parallel environments, which it argues decorrelate the data in place of a buffer. We test where the second approach stops working by sweeping PQN's number of parallel environments $N$ from 128 down to 1 on MinAtar [@young2019minatar] under a fixed budget of 5M transitions, and by controlling the number and size of gradient updates so that $N$ is not confounded with how often the network is updated. We compare against DQN [@mnih2015dqn] and Streaming Q($\lambda$), and ablate streaming components inside PQN at low $N$. Across four games with five seeds per configuration, PQN learned at $N=1$ without numerical divergence under the controlled schedule. On Breakout and Asterix, the controlled $N=1$ and $N=128$ returns were close: on Asterix it matched its $N=128$ return (45.2 vs. 47.3) and reached roughly 2.7$\times$ DQN's return, while on Breakout it lost about 20% (17.7 vs. 21.6). Under PQN's native batching, the apparent effect of $N$ on Breakout is explained by the number of gradient updates, which varies 128-fold across $N$. Streaming Q($\lambda$) also learned stably from one environment but finished below PQN at $N=1$ on both games (10.5 vs. 17.7 on Breakout, 14.4 vs. 45.2 on Asterix). On Freeway, controlled PQN reached 62.0 at $N=1$ and near zero at $N=128$ despite similar update counts. On Seaquest, it reached 44.6 at $N=1$ and 51.8 at $N=128$. Sparse initialisation improved the $N=1$ point estimate on Breakout and Seaquest, and ObGD gave low scores at both base step sizes tested on Breakout and Asterix.
 
 # Introduction and Motivation
 
@@ -49,7 +49,7 @@ PQN collects fresh samples across parallel environments and uses LayerNorm, with
 
 <!-- OWNER: Nikitha. Describe the MDP and why it is sequential -->
 
-MinAtar [@young2019minatar] has five games: Asterix, Breakout, Freeway, Seaquest and Space Invaders. We compare learning agents on Breakout and Asterix, and run the random baseline on all five. MinAtar keeps the core dynamics of the Atari 2600 games on a $10 \times 10$ grid, so experiments are cheap enough for multi-seed sweeps on a CPU. Each game is an episodic MDP $(\mathcal{S}, \mathcal{A}, P, R, \gamma)$.
+MinAtar [@young2019minatar] has five games: Asterix, Breakout, Freeway, Seaquest and Space Invaders. We compare learning agents on Breakout, Asterix, Freeway and Seaquest, and run the random baseline on all five. MinAtar keeps the core dynamics of the Atari 2600 games on a $10 \times 10$ grid, so experiments are cheap enough for multi-seed sweeps on a CPU. Each game is an episodic MDP $(\mathcal{S}, \mathcal{A}, P, R, \gamma)$.
 
 **State.** An observation $s_t \in \{0,1\}^{10 \times 10 \times C}$, with one binary channel per object type, e.g. paddle, ball, trail and brick in Breakout ($C=4$), or player, enemy, gold and trail in Asterix ($C=4$). $C$ ranges from 4 to 10 across games. The "trail" channels encode the previous position of moving objects, so a single frame is close to Markov and we do not stack frames.
 
@@ -88,11 +88,11 @@ with $\lambda = 0.65$. It regresses $Q(s_t, a_t; w)$ onto these fixed targets wi
 # Experimental Setup
 
 <!-- OWNER: Simantini. Environments, budgets, seeds, statistics, and how each hyperparameter was chosen -->
-Each full run has a target budget of five million environment transitions and uses one of five seeds (0 through 4). PQN finishes the current eight-step rollout at the end of its budget, which adds 192 transitions at $N=32$ and $N=128$. The agent comparison and component experiments cover Breakout and Asterix. Random-policy runs also cover Freeway, Seaquest, and Space Invaders. The comparison tables use the full-budget score files available when the report is built.
+Each full run has a target budget of five million environment transitions and uses one of five seeds (0 through 4). PQN finishes the current eight-step rollout at the end of its budget, which adds 192 transitions at $N=32$ and $N=128$. The agent comparison, environment sweep, and component experiments cover Breakout, Asterix, Freeway, and Seaquest. Space Invaders contributes a random-policy baseline.
 
 Learning agents use the shared network and exploration schedule described in Methods. Every 100,000 training transitions, we evaluate for 10 episodes with $\epsilon=0.01$ and separate environment seeds. Final training return is the episode-weighted average over the last 5% of recorded transitions. We summarize scores per game using the interquartile mean (IQM) and 95% percentile-bootstrap intervals across seeds [@agarwal2021precipice]. Non-finite values flag numerical divergence. The sweep also counts low-scoring runs whose final return falls below half the same game's controlled $N=128$ IQM.
 
-The DQN baselines, PQN environment sweep, and initial component tests ran on an Apple M4 laptop. The Stream Q($\lambda$) runs and remaining component tests ran on the Grace cluster with up to 16 single-threaded runs in parallel. Score comparisons use a shared transition budget. Runtime, memory, and throughput depend on the machine and the training load.
+The Breakout and Asterix DQN baselines, PQN environment sweep, and initial component tests ran on an Apple M4 laptop. The Breakout and Asterix Stream Q runs and the remaining initial component tests ran on the Grace cluster with up to 16 single-threaded runs in parallel. The Freeway and Seaquest learning agents ran on Grace with up to 32 single-threaded runs in parallel. Score comparisons use a shared transition budget. The cost table lists timings by game because runtime, memory, and throughput depend on the machine and training load.
 
 | Parameter | Agent | Value | How chosen |
 |---|---|---|---|
@@ -102,7 +102,7 @@ The DQN baselines, PQN environment sweep, and initial component tests ran on an 
 | Adam step size | PQN | $2.5 \times 10^{-4}$ | Breakout sweep at $N=128$ |
 | RMSProp step size | DQN | $2.5 \times 10^{-4}$ | @young2019minatar |
 | $\lambda$, $\alpha$, $\kappa$ | Stream Q($\lambda$) | 0.8, 1.0, 2 | MinAtar settings in @elsayed2024streaming |
-| $\alpha$, $\kappa$ | PQN with ObGD | $2.5 \times 10^{-4}$, 2 | PQN's base step size and the Stream Q cap multiplier |
+| $\alpha$, $\kappa$ | PQN with ObGD | $2.5 \times 10^{-4}$ (all four games), $1.0$ (Breakout and Asterix), $\kappa=2$ | PQN and Stream Q base step sizes with the Stream Q cap multiplier |
 
 # Results
 
@@ -111,17 +111,19 @@ The DQN baselines, PQN environment sweep, and initial component tests ran on an 
 <!-- OWNER: Nikitha. Env sweep, divergence/collapse, cost -->
 ![Final return of PQN as a function of the number of parallel environments $N$ (IQM over 5 seeds, 95% bootstrap CIs). Dashed: DQN; dotted: random policy.](figures/env_sweep.png){width=100%}
 
-**PQN does not collapse at low $N$ when the update schedule is held fixed.** Under controlled batching, reducing $N$ from 128 to 1 leaves Asterix essentially unchanged: an IQM of 45.2 [40.0, 49.3] at $N=1$ against 47.3 [44.3, 50.5] at $N=128$. On Breakout it lowers the return by about 20%, from 21.6 [20.0, 23.6] to 17.7 [15.7, 20.7], with overlapping intervals between $N=1$, 2 and 8. None of the 100 PQN runs diverged, i.e. produced a non-finite loss or parameter, at any $N$ in either schedule. On Asterix, PQN at every $N$ beats DQN by a wide margin (DQN: 17.0 [16.8, 18.1]). On Breakout, DQN (23.6 [20.8, 26.1]) is slightly above controlled PQN.
+**Controlled PQN learns at $N=1$ on Breakout and Asterix.** Under controlled batching, reducing $N$ from 128 to 1 leaves Asterix essentially unchanged: an IQM of 45.2 [40.0, 49.3] at $N=1$ against 47.3 [44.3, 50.5] at $N=128$. On Breakout it lowers the return by about 20%, from 21.6 [20.0, 23.6] to 17.7 [15.7, 20.7], with overlapping intervals between $N=1$, 2 and 8. None of the 100 PQN sweep runs on Breakout and Asterix produced a non-finite loss or parameter at any $N$ in either schedule. On Asterix, PQN at every $N$ beats DQN by a wide margin (DQN: 17.0 [16.8, 18.1]). On Breakout, DQN (23.6 [20.8, 26.1]) is slightly above controlled PQN.
 
 ![The same runs plotted against the number of gradient updates. Under native batching, Breakout return rises with the number of updates; the controlled runs (all at 39k updates) lie on the same trend.](figures/env_sweep_updates.png){width=100%}
 
 **Under native batching, $N$ is confounded with the number of updates.** Native batching reverses the trend on Breakout: $N=1$ scores 37.1 [23.7, 48.4] and $N=128$ only 8.1 [6.8, 9.6], which falls below half of the controlled $N=128$ return in all five seeds. Plotted against the number of updates, the native runs form a single increasing curve, and the controlled runs, which all take 39k updates, lie on it. With a 5M-transition budget, $N=128$ native takes only 4,883 updates. The low score therefore reflects too few updates, not too many environments. On Asterix, return varies little with either $N$ or the update count.
 
+The additional 100 sweep runs on Freeway and Seaquest also completed without numerical divergence. On Freeway, controlled PQN reached a final training IQM of 62.0 at $N=1$ and approximately zero at $N=128$. The $N=128$ point estimate was also near zero under native batching. This near-zero controlled reference makes the sweep's relative collapse threshold uninformative on Freeway. On Seaquest, one of five controlled $N=1$ seeds fell below the collapse threshold, and the IQM was 44.6 [17.3, 50.5] at $N=1$ and 51.8 [27.1, 74.1] at $N=128$.
+
 Table: Final return of every PQN configuration in the sweep, with DQN and random for reference. "Collapsed" counts seeds below half of the controlled $N=128$ IQM on the same game.
 
 <!-- TABLE: env_sweep -->
 
-**Cost.** Table 1 compares the cost of each configuration, averaged over games. PQN finishes a 5M-transition run in 0.1-1.1 hours on one CPU core, while DQN takes 13.7 hours. DQN performs one update per transition, and each update samples from the 100k-transition buffer. Peak memory is similar (330-490 MB): the binary MinAtar observations make the buffer small, and Python and PyTorch dominate the footprint.
+**Cost.** The cost table averages over Breakout and Asterix. PQN finishes a 5M-transition run in 0.1-1.1 hours on one CPU core, while DQN takes 13.7 hours. DQN performs one update per transition, and each update samples from the 100k-transition buffer. Peak memory is similar (330-490 MB): the binary MinAtar observations make the buffer small, and Python and PyTorch dominate the footprint.
 
 | Config | Updates | Transitions/s | Wall-clock (h) | Peak memory (MB) |
 |---|---|---|---|---|
@@ -140,9 +142,11 @@ Table: Final return of every PQN configuration in the sweep, with DQN and random
 <!-- OWNER: Simantini. Learning curves -->
 ![Evaluation return versus training transitions. Lines are IQM over completed seeds and ribbons show 95% bootstrap intervals.](figures/agent_comparison.png){width=100%}
 
-Stream Q($\lambda$) completed all ten runs without numerical divergence. Its final training IQM was 10.5 [8.3, 12.6] on Breakout and 14.4 [11.2, 18.1] on Asterix, above the random baseline on both games. Controlled PQN with one environment scored higher on both games, reaching 17.7 on Breakout and 45.2 on Asterix. DQN reached 23.6 on Breakout and 17.0 on Asterix. The Asterix confidence intervals for DQN and Stream Q overlap.
+Stream Q($\lambda$) completed all 20 runs without numerical divergence and exceeded the random baseline on all four games. On Breakout, its final training IQM of 10.5 was below controlled PQN with one environment (17.7) and DQN (23.6). On Asterix, its IQM of 14.4 was also below one-environment PQN (45.2). Its confidence interval overlaps the DQN interval on Asterix.
 
-The evaluation curves use a separate seed stream with learning disabled. The final evaluation scores for Stream Q were 9.8 on Breakout and 11.4 on Asterix. Each Stream Q run made five million updates. These runs averaged 3.2 hours and about 431 MB of peak resident memory on Grace. The PQN and DQN timings in the preceding section came from an Apple M4 laptop.
+On Freeway, one-environment controlled PQN scored 62.0, DQN scored 59.9, and Stream Q scored 56.1. On Seaquest, Stream Q scored 22.3 and DQN scored 27.8, below the controlled PQN scores at both $N=1$ and $N=128$.
+
+The evaluation curves use a separate seed stream with learning disabled. The final evaluation IQMs for Stream Q were 9.8 on Breakout, 11.4 on Asterix, 57.4 on Freeway, and 24.2 on Seaquest. Each Stream Q run made five million updates. Mean wall-clock time ranged from 3.2 to 3.5 hours per game on Grace, with mean peak resident memory between 430 and 441 MB. The preceding cost table for Breakout and Asterix reports laptop timings for PQN and DQN.
 
 <!-- TABLE: agent_comparison -->
 
@@ -151,34 +155,36 @@ The evaluation curves use a separate seed stream with learning disabled. The fin
 <!-- OWNER: Simantini -->
 Sparse initialization has the highest final training IQM among the Breakout variants at both environment counts. The point estimate rises from 17.7 to 24.3 at $N=1$ and from 16.7 to 22.5 at $N=2$, with wide intervals across the five seeds. On Asterix, sparse initialization lowers the point estimate from 45.2 to 39.3 at $N=1$ and from 45.6 to 44.0 at $N=2$. Watkins returns stay close to the base PQN scores on both games.
 
-Eligibility traces score 17.7 and 20.1 on Breakout, and 10.9 and 21.3 on Asterix at $N=1$ and $N=2$, respectively. The trace variants also change the update schedule, taking five million and 2.5 million updates at those environment counts versus 39,062 for controlled PQN. Observation and reward normalization produce mixed point estimates on Breakout and lower scores at both environment counts on Asterix.
+On Freeway, sparse initialization, traces, Watkins returns, and normalization stayed close to the base PQN scores at both environment counts. Seaquest had larger differences. Sparse initialization raised the final training IQM from 44.6 to 61.1 at $N=1$ and from 26.3 to 50.1 at $N=2$. Normalization also raised both Seaquest point estimates, to 59.6 and 47.4. Across the four games, normalization produced mixed scores on Breakout and lowered both point estimates on Asterix.
 
-ObGD gives the lowest final training scores across both games and environment counts at the tested step size. Scores are about 3.0 on Breakout and 0.5--0.6 on Asterix, where they are close to the random baseline. The ObGD ablation reused the step size chosen for Adam. A rerun with Stream Q($\lambda$)'s base step size $\alpha=1$ also stayed near these scores (3.1 on Breakout and 0.6 on Asterix at both environment counts), because ObGD's bound then sets the step size itself, so the step-size choice does not explain the failure. All 100 component runs finished without numerical divergence, including the low-scoring ObGD runs.
+Eligibility traces stayed near the base PQN scores on Breakout and Freeway at $N=1$. They scored lower than the base configurations at both environment counts on Asterix and Seaquest. At $N=1$ on Seaquest, the final training IQM fell to 1.6. The trace variants also change the update schedule, taking five million and 2.5 million updates at $N=1$ and $N=2$ versus 39,062 for controlled PQN.
+
+ObGD gave the lowest final training scores at both environment counts on all four games at the tested step size. Its scores were about 3.0 on Breakout, 0.5--0.6 on Asterix, 0.4--1.1 on Freeway, and 0.4 on Seaquest. The ObGD ablation reused the step size chosen for Adam. On Breakout and Asterix, reruns using Stream Q($\lambda$)'s base step size of $\alpha=1$ also stayed near those scores (3.1 on Breakout and 0.6 on Asterix at both environment counts). The bound controls the effective step size when it lies below the base step size. All 200 original component runs and the 20 reruns finished without numerical divergence.
 
 <!-- TABLE: ablation -->
 
 # Discussion and Limitations
 
 <!-- OWNER: Nikitha. Merits AND deficiencies -->
-**Merits.** Controlling the update schedule separates two effects that PQN's native schedule mixes: the number of environments and the number and size of updates. With that separation, PQN without a replay buffer or a target network trained stably with a single environment in every run we made. Its parallelism therefore looks like a throughput benefit, not a stability requirement, at least on MinAtar. All agents share the network, exploration schedule, budget, evaluation protocol and statistics (IQM with bootstrap CIs over 5 seeds [@agarwal2021precipice]), so the differences we report come from the learning algorithms.
+**Merits.** Controlling the update schedule separates two effects that PQN's native schedule mixes: the number of environments and the number and size of updates. With that separation, PQN without a replay buffer or a target network trained stably with a single environment in every run we made. In these experiments, more parallel environments increased throughput without being required for numerical stability. The effect on return varied by game. All agents share the network, exploration schedule, budget, evaluation protocol and statistics (IQM with bootstrap CIs over 5 seeds [@agarwal2021precipice]), so the differences we report come from the learning algorithms.
 
 **Limitations.**
 
 - *Scale.* MinAtar's $10 \times 10$ observations and small network are far from Atari. Instabilities that need larger networks or longer horizons may not appear here.
-- *Seeds and games.* Learning agents were compared on only two of the five MinAtar games (Breakout and Asterix), so conclusions may not transfer to Freeway, Seaquest or Space Invaders. With 5 seeds, the CIs are wide in places (e.g. Breakout native $N=1$: [23.7, 48.4]).
+- *Seeds and games.* The learning-agent comparison covers four of the five MinAtar games. Space Invaders has random-policy runs. With 5 seeds, the CIs are wide in places (e.g. Breakout native $N=1$: [23.7, 48.4]).
 - *A single update budget.* The controlled schedule fixes 39k updates. A different fixed budget could change how much low $N$ costs, and we did not tune the learning rate per $N$: it was chosen at $N=128$.
 - *Hyperparameters carried across.* DQN uses @young2019minatar's settings with our shared LayerNorm network and exploration schedule rather than their original ones, and $\lambda = 0.65$ comes from Atari [@gallici2025pqn]. Neither was tuned on MinAtar.
 - *The traces arm does not follow the batching control.* Backward-view traces update after every vector step, so they make more updates than the controlled schedule. Comparing traces with Watkins returns therefore mixes the view with the update frequency.
-- *Single-machine timing.* Wall-clock numbers come from 10 concurrent single-threaded runs on one laptop, so they compare agents with each other but are not absolute speeds.
+- *Hardware and timing.* The laptop and Grace runs used different hardware and levels of concurrency. The cost tables provide machine-specific timing and throughput.
 
-- *Streaming components were tested one at a time.* No single component helped on both games, so we did not run combinations. ObGD's bound was derived for single-transition updates; our batched adaptation may not be the best generalisation, and it also removes Adam's per-parameter step sizes. Stream Q($\lambda$) used the authors' MinAtar settings with our shared network, without retuning.
+- *Streaming components were tested one at a time.* The effect on return varied by game and environment count. ObGD's bound was derived for single-transition updates; our batched adaptation may not be the best generalisation, and it also removes Adam's per-parameter step sizes. Stream Q($\lambda$) used the authors' MinAtar settings with our shared network, without retuning.
 
-**Takeaway.** On MinAtar, PQN's parallel environments buy throughput, not stability. A single-environment PQN with LayerNorm and $\lambda$-returns outperformed Streaming Q($\lambda$) on both games we tested, and the streaming components did not transfer as a package: their benefits appear to depend on the per-transition update regime they were designed for.
+**Takeaway.** On all four tested games, a single-environment PQN with LayerNorm and $\lambda$-returns achieved higher final training scores than Streaming Q($\lambda$). The component experiments showed benefits that depended on the game, and the trace ablation also changed the update schedule.
 
 # Conclusion
 
 <!-- OWNER: Simantini -->
-PQN learned from a single MinAtar environment on both Breakout and Asterix without numerical divergence in the controlled sweep. Low parallelism reduced final training return on Breakout, while Asterix scores were similar at $N=1$ and $N=128$. Stream Q also learned both games using one update per transition and finished with lower returns than controlled PQN at the same transition budget. Sparse initialization gave higher point estimates on Breakout and lower ones on Asterix. The effect of a component depended on the game, and the trace comparisons also depended on the update schedule.
+PQN learned from a single environment without numerical divergence on all four MinAtar games studied. The effect of parallelism depended on the game. Most notably, controlled PQN scored 62.0 at $N=1$ and near zero at $N=128$ on Freeway despite similar update counts. Stream Q learned on all four games using one update per transition, with final training scores below the corresponding single-environment PQN scores. Component effects also varied by game. Sparse initialization and normalization raised both Seaquest point estimates, and the tested ObGD setting gave low returns across games. The trace comparisons also reflect an update-schedule change.
 
 # Code Attribution {.unnumbered}
 

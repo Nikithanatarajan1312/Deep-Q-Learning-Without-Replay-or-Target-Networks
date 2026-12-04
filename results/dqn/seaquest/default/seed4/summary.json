@@ -1,0 +1,9 @@
+{
+  "peak_memory_mb": 713.8,
+  "transitions": 5000000,
+  "updates": 4995001,
+  "diverged": false,
+  "wallclock_s": 18185.5,
+  "lr": 0.00025,
+  "transitions_per_s": 274.9
+}

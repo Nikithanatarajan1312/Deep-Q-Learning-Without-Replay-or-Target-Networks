@@ -28,3 +28,27 @@
 | Asterix | ObGD ($N=2$) | 0.6 [0.5, 0.6] | 0.4 | 5 / 5 | 0 |
 | Asterix | ObGD ($\alpha=1$) ($N=2$) | 0.6 [0.6, 0.6] | 0.5 | 5 / 5 | 0 |
 | Asterix | Normalization ($N=2$) | 28.3 [24.9, 40.5] | 29.9 | 5 / 5 | 0 |
+| Freeway | PQN ($N=1$) | 62.0 [61.4, 62.9] | 61.3 | 5 / 5 | 0 |
+| Freeway | Watkins returns ($N=1$) | 61.3 [60.6, 62.5] | 60.8 | 5 / 5 | 0 |
+| Freeway | Eligibility traces ($N=1$) | 62.5 [62.0, 62.8] | 62.0 | 5 / 5 | 0 |
+| Freeway | Sparse init ($N=1$) | 62.0 [61.1, 62.9] | 63.6 | 5 / 5 | 0 |
+| Freeway | ObGD ($N=1$) | 1.1 [0.0, 17.0] | 0.9 | 5 / 5 | 0 |
+| Freeway | Normalization ($N=1$) | 61.4 [60.7, 61.7] | 61.9 | 5 / 5 | 0 |
+| Freeway | PQN ($N=2$) | 61.1 [59.9, 62.4] | 59.4 | 5 / 5 | 0 |
+| Freeway | Watkins returns ($N=2$) | 62.3 [61.7, 62.9] | 61.1 | 5 / 5 | 0 |
+| Freeway | Eligibility traces ($N=2$) | 62.8 [58.3, 63.3] | 62.1 | 5 / 5 | 0 |
+| Freeway | Sparse init ($N=2$) | 62.3 [62.1, 62.4] | 61.7 | 5 / 5 | 0 |
+| Freeway | ObGD ($N=2$) | 0.4 [0.0, 16.9] | 0.9 | 5 / 5 | 0 |
+| Freeway | Normalization ($N=2$) | 61.8 [61.6, 62.1] | 62.9 | 5 / 5 | 0 |
+| Seaquest | PQN ($N=1$) | 44.6 [17.3, 50.5] | 37.3 | 5 / 5 | 0 |
+| Seaquest | Watkins returns ($N=1$) | 26.5 [8.5, 51.9] | 30.3 | 5 / 5 | 0 |
+| Seaquest | Eligibility traces ($N=1$) | 1.6 [0.0, 9.8] | 2.3 | 5 / 5 | 0 |
+| Seaquest | Sparse init ($N=1$) | 61.1 [46.4, 71.7] | 64.3 | 5 / 5 | 0 |
+| Seaquest | ObGD ($N=1$) | 0.4 [0.3, 0.5] | 0.3 | 5 / 5 | 0 |
+| Seaquest | Normalization ($N=1$) | 59.6 [42.0, 69.8] | 53.6 | 5 / 5 | 0 |
+| Seaquest | PQN ($N=2$) | 26.3 [14.0, 43.5] | 31.0 | 5 / 5 | 0 |
+| Seaquest | Watkins returns ($N=2$) | 36.2 [27.4, 43.4] | 32.4 | 5 / 5 | 0 |
+| Seaquest | Eligibility traces ($N=2$) | 19.2 [6.2, 25.6] | 23.2 | 5 / 5 | 0 |
+| Seaquest | Sparse init ($N=2$) | 50.1 [36.6, 76.0] | 61.0 | 5 / 5 | 0 |
+| Seaquest | ObGD ($N=2$) | 0.4 [0.3, 0.5] | 0.5 | 5 / 5 | 0 |
+| Seaquest | Normalization ($N=2$) | 47.4 [33.9, 62.5] | 53.2 | 5 / 5 | 0 |

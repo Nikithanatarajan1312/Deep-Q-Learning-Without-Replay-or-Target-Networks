@@ -1,0 +1,12 @@
+{
+  "peak_memory_mb": 528.9,
+  "transitions": 5000000,
+  "updates": 39062,
+  "diverged": false,
+  "wallclock_s": 3211.6,
+  "lr": 0.00025,
+  "lam": 0.65,
+  "returns": "watkins",
+  "traces": false,
+  "transitions_per_s": 1556.9
+}

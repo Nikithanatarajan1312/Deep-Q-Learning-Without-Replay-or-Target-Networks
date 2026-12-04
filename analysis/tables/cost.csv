@@ -1,15 +1,4 @@
 game,config,updates,transitions_per_s,wallclock_h,peak_memory_mb
-asterix,PQN N=1 controlled,39062,2296.52,0.61,355.94
-asterix,PQN N=2 controlled,39062,3378.02,0.41,377.06
-asterix,PQN N=8 controlled,39062,5616.12,0.25,367.66
-asterix,PQN N=32 controlled,39064,6794.02,0.2,388.12
-asterix,PQN N=128 controlled,39064,7214.4,0.19,436.82
-asterix,PQN N=1 native,625000,1373.4,1.01,364.12
-asterix,PQN N=2 native,312500,2192.98,0.63,365.32
-asterix,PQN N=8 native,78125,3924.78,0.35,363.3
-asterix,PQN N=32 native,19532,8570.96,0.16,387.9
-asterix,PQN N=128 native,4883,13355.08,0.11,494.52
-asterix,DQN,4995001,101.68,13.66,373.14
 breakout,PQN N=1 controlled,39062,2247.88,0.62,311.3
 breakout,PQN N=2 controlled,39062,3719.92,0.37,382.82
 breakout,PQN N=8 controlled,39062,6610.5,0.21,374.4
@@ -21,3 +10,36 @@ breakout,PQN N=8 native,78125,6025.4,0.23,366.16
 breakout,PQN N=32 native,19532,8452.6,0.16,385.44
 breakout,PQN N=128 native,4883,12141.34,0.11,491.98
 breakout,DQN,4995001,101.7,13.66,366.14
+asterix,PQN N=1 controlled,39062,2296.52,0.61,355.94
+asterix,PQN N=2 controlled,39062,3378.02,0.41,377.06
+asterix,PQN N=8 controlled,39062,5616.12,0.25,367.66
+asterix,PQN N=32 controlled,39064,6794.02,0.2,388.12
+asterix,PQN N=128 controlled,39064,7214.4,0.19,436.82
+asterix,PQN N=1 native,625000,1373.4,1.01,364.12
+asterix,PQN N=2 native,312500,2192.98,0.63,365.32
+asterix,PQN N=8 native,78125,3924.78,0.35,363.3
+asterix,PQN N=32 native,19532,8570.96,0.16,387.9
+asterix,PQN N=128 native,4883,13355.08,0.11,494.52
+asterix,DQN,4995001,101.68,13.66,373.14
+freeway,PQN N=1 controlled,39062,1695.26,0.82,528.6
+freeway,PQN N=2 controlled,39062,2221.04,0.63,527.24
+freeway,PQN N=8 controlled,39062,4155.68,0.34,528.1
+freeway,PQN N=32 controlled,39064,5488.48,0.25,533.82
+freeway,PQN N=128 controlled,39064,6265.2,0.22,557.68
+freeway,PQN N=1 native,625000,982.9,1.42,523.18
+freeway,PQN N=2 native,312500,1496.28,0.93,523.44
+freeway,PQN N=8 native,78125,3776.02,0.37,525.88
+freeway,PQN N=32 native,19532,6269.58,0.22,535.16
+freeway,PQN N=128 native,4883,7394.82,0.19,566.32
+freeway,DQN,4995001,277.24,5.02,657.82
+seaquest,PQN N=1 controlled,39062,1677.22,0.83,530.4
+seaquest,PQN N=2 controlled,39062,2527.22,0.55,528.78
+seaquest,PQN N=8 controlled,39062,5492.3,0.26,531.84
+seaquest,PQN N=32 controlled,39064,8193.36,0.17,533.72
+seaquest,PQN N=128 controlled,39064,9231.32,0.15,563.4
+seaquest,PQN N=1 native,625000,996.92,1.4,524.08
+seaquest,PQN N=2 native,312500,1648.72,0.84,528.08
+seaquest,PQN N=8 native,78125,4405.94,0.32,528.66
+seaquest,PQN N=32 native,19532,8962.22,0.16,535.06
+seaquest,PQN N=128 native,4883,13181.52,0.11,575.96
+seaquest,DQN,4995001,268.76,5.17,715.1
