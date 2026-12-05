@@ -98,13 +98,13 @@ The Breakout and Asterix DQN baselines, the PQN environment sweep and the first 
 
 | Parameter | Agent | Value | How chosen |
 |---|---|---|---|
-| $\gamma$ | all | 0.99 | Standard |
-| Exploration $\epsilon$ | Learning agents | 1.0 to 0.01 over the first 5% of training | Shared schedule |
-| $\lambda$ | PQN | 0.65 | [@gallici2025pqn] |
-| Adam step size | PQN | $2.5 \times 10^{-4}$ | Breakout sweep at $N=128$ |
-| RMSProp step size | DQN | $2.5 \times 10^{-4}$ | [@young2019minatar] |
-| $\lambda$, $\alpha$, $\kappa$ | Stream Q($\lambda$) | 0.8, 1.0, 2 | MinAtar settings in Elsayed et al. [@elsayed2024streaming] |
-| $\alpha$, $\kappa$ | PQN with ObGD | $2.5 \times 10^{-4}$ (all four games), $1.0$ (Breakout and Asterix), $\kappa=2$ | PQN and Stream Q base step sizes with the Stream Q cap multiplier |
+| $\gamma$ | all | 0.99 | Standard value; not tuned |
+| Exploration $\epsilon$ | Learning agents | 1.0 to 0.01 over the first 5% of training | Set once and shared by all agents; not tuned |
+| $\lambda$ | PQN | 0.65 | Taken from [@gallici2025pqn]; not tuned |
+| Adam step size | PQN | $2.5 \times 10^{-4}$ | Sweep over $\{1, 2.5, 5\} \times 10^{-4}$, 5 seeds each (15 runs), Breakout at $N=128$ |
+| RMSProp step size | DQN | $2.5 \times 10^{-4}$ | Taken from [@young2019minatar]; not tuned |
+| $\lambda$, $\alpha$, $\kappa$ | Stream Q($\lambda$) | 0.8, 1.0, 2 | MinAtar settings in Elsayed et al. [@elsayed2024streaming]; not tuned |
+| $\alpha$, $\kappa$ | PQN with ObGD | $2.5 \times 10^{-4}$ (all four games), $1.0$ (Breakout and Asterix), $\kappa=2$ | Two values tried: PQN's and Stream Q's base step sizes, with Stream Q's $\kappa$ |
 
 # Results
 
