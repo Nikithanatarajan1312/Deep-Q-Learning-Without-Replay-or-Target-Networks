@@ -12,9 +12,9 @@ awk '
   }
   { print }
 ' report.md | pandoc --from=markdown \
-  --citeproc --bibliography=references.bib \
+  --citeproc --bibliography=references.bib --csl=ieee.csl \
   --pdf-engine=xelatex \
   --number-sections \
-  -V geometry:margin=1in -V fontsize=11pt -V linkcolor=blue -V urlcolor=blue \
+  -V geometry:margin=1in -V fontsize=11pt -V linkcolor=black -V citecolor=black -V urlcolor=blue \
   -o report.pdf
 echo "built report/report.pdf"
