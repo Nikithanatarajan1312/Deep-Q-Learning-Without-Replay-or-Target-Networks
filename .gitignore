@@ -18,3 +18,10 @@ wandb/
 report/*.aux
 report/*.log
 report/*.out
+report/report.md
+report/references.bib
+report/ieee.csl
+report/build.sh
+report/ieee-template.tex
+report/ieee_post.py
+report/report.tex

@@ -88,6 +88,7 @@ Runs are small (~20 KB), so `results/` is committed and every figure can be rebu
 ```bash
 python -m analysis.env_sweep   # report/figures/env_sweep*.png + analysis/tables/{env_sweep,cost}.{csv,md}
 python -m analysis.aggregate --games breakout asterix freeway seaquest   # comparison plot and comparison/ablation tables
+python -m analysis.ablation_plot   # report/figures/ablation.png (reads analysis/tables/ablation.csv)
 ```
 
 "Final return" = episode-weighted mean training return over the last 5% of transitions; results are the
@@ -105,7 +106,7 @@ src/
   agents/           random_agent.py, dqn.py, pqn.py, stream_q.py, common.py (eps schedule)
   components/       sparse_init.py, obgd.py, normalization.py (streaming components)
 tests/              component tests
-analysis/           common.py (loading, IQM, bootstrap CIs), env_sweep.py, aggregate.py
+analysis/           common.py (loading, IQM, bootstrap CIs), env_sweep.py, aggregate.py, ablation_plot.py
 scripts/            experiment launchers
 report/             report.pdf, presentation.pptx, figures/
 results/            run outputs (committed)
